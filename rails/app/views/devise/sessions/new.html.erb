@@ -26,7 +26,15 @@
     </div>
     <div class="mb-4">
       <%= f.label :password, class: "block text-sm font-medium text-gray-700" %>
-      <%= f.password_field :password, autocomplete: "current-password", class: "mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring focus:ring-indigo-500 focus:ring-opacity-50" %>
+      <%# Show/hide eyeball. type="button" so it never submits; the script below the form wires it up. %>
+      <div class="relative mt-1">
+        <%= f.password_field :password, autocomplete: "current-password", class: "block w-full rounded-md border-gray-300 shadow-sm pr-10 focus:border-indigo-500 focus:ring focus:ring-indigo-500 focus:ring-opacity-50" %>
+        <button type="button" data-password-toggle aria-controls="user_password" aria-label="Show password" aria-pressed="false" title="Show password"
+                class="absolute inset-y-0 right-0 flex items-center justify-center w-10 rounded-r-md text-gray-500 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <svg data-eye="closed" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+          <svg data-eye="open" class="hidden" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
     </div>
     <% if devise_mapping.rememberable? %>
       <div class="mb-4 flex items-center">
@@ -67,5 +75,31 @@
         .catch(function () {})
         .then(resubmit, resubmit);
     });
+  })();
+</script>
+
+<%# Password show/hide. Inline, like the script above, so it re-binds on every render
+    (full load, Turbo visit, and the 422 re-render after a failed sign-in). %>
+<script>
+  (function () {
+    var form = document.getElementById("new_user");
+    var input = document.getElementById("user_password");
+    var button = form && form.querySelector("[data-password-toggle]");
+    if (!input || !button) return;
+    var closedEye = button.querySelector('[data-eye="closed"]');
+    var openEye = button.querySelector('[data-eye="open"]');
+    var setVisible = function (visible) {
+      input.type = visible ? "text" : "password";
+      var label = visible ? "Hide password" : "Show password";
+      button.setAttribute("aria-label", label);
+      button.setAttribute("title", label);
+      button.setAttribute("aria-pressed", visible ? "true" : "false");
+      closedEye.classList.toggle("hidden", visible);
+      openEye.classList.toggle("hidden", !visible);
+    };
+    button.addEventListener("click", function () {
+      setVisible(input.type === "password");
+    });
+    form.addEventListener("submit", function () { setVisible(false); });
   })();
 </script>
