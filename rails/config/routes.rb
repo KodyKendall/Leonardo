@@ -5,6 +5,9 @@ Rails.application.routes.draw do
     # fetches this on submit to survive the cold-load cookie race with the LlamaBot
     # pane — see Users::SessionsController.
     get "users/sign_in/token", to: "users/sessions#csrf_token", as: :user_sign_in_token
+    # Devise re-renders the forgot-password form at /users/password after a failed
+    # submit; a reload there is a GET, which would otherwise fall into users#show.
+    get "users/password", to: redirect("/users/password/new")
   end
   resources :users do
     member do

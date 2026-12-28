@@ -37,6 +37,8 @@ jobs:
         run: bash test/backup_code_config_excludes.sh
       - name: backup chatgpt-auth excludes regression test
         run: bash test/backup_chatgpt_auth_excludes.sh
+      - name: backup writes no container log regression test
+        run: bash test/backup_no_container_log.sh
       - name: rails/public rescue regression test
         run: bash test/rails_public_rescue.sh
       - name: rails watchdog regression test

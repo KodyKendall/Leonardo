@@ -291,21 +291,6 @@
 
   <div id="container">
     <div class="cta">
-      <% if @payload[:kind] == "pending_migration" %>
-        <p class="cta-sub">Your database has pending migrations. Click the button and Leo will run <code>bin/rails db:migrate</code> for you, then reload the page.</p>
-        <div class="cta-row">
-          <span class="cta-pointer" aria-hidden="true">→</span>
-          <button class="primary" type="button" onclick="runPendingMigrations(this)">
-            <%= @payload[:button_label] %>
-          </button>
-          <button class="link" type="button" onclick="sendToLeo()">
-            Ask Leo instead
-          </button>
-          <button class="link" type="button" onclick="copyError()">
-            Copy error details
-          </button>
-        </div>
-      <% else %>
         <div class="cta-row">
           <span class="cta-pointer" aria-hidden="true">→</span>
           <button class="primary" type="button" onclick="sendToLeo()">
@@ -315,7 +300,6 @@
             Copy error details
           </button>
         </div>
-      <% end %>
     </div>
 
     <h2><%= @payload[:exception_class] %> in <%= @payload[:method] %> <%= @payload[:path] %></h2>
@@ -358,38 +342,6 @@
       } else {
         console.log('Leo error page (not in iframe):', leonardoErrorPayload.command);
         showToast('Not in iframe — see console');
-      }
-    }
-
-    async function runPendingMigrations(button) {
-      const originalLabel = button.textContent;
-      button.disabled = true;
-      button.textContent = 'Running migrations…';
-      showToast('Running migrations…');
-
-      try {
-        const response = await fetch('/rails/actions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({
-            error: 'ActiveRecord::PendingMigrationError',
-            action: 'Run pending migrations',
-            location: window.location.pathname + window.location.search
-          }),
-          redirect: 'follow'
-        });
-
-        if (!response.ok && response.status !== 302) {
-          throw new Error('HTTP ' + response.status);
-        }
-
-        showToast('Migrations complete — reloading');
-        setTimeout(() => window.location.reload(), 400);
-      } catch (error) {
-        console.error('Migration run failed:', error);
-        button.disabled = false;
-        button.textContent = originalLabel;
-        showToast('Migration failed — see console');
       }
     }
 

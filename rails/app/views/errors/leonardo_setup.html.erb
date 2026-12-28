@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leo is still setting up your app</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #FAFAFA;
+      color: #222;
+      font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+
+    main { box-sizing: border-box; width: 100%; max-width: 520px; padding: 32px 24px; text-align: center; }
+    h1 { margin: 20px 0 8px; font-size: 24px; line-height: 1.25; }
+    p { margin: 0 0 12px; color: #555; }
+
+    .spinner {
+      width: 36px;
+      height: 36px;
+      margin: 0 auto;
+      border: 4px solid #DDD6EE;
+      border-top-color: #4C3F6D;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+    details { margin-top: 28px; text-align: left; font-size: 14px; }
+    summary { width: max-content; margin: 0 auto; padding: 6px; color: #555; cursor: pointer; }
+    pre { padding: 12px; overflow: auto; background: #FFF; border: 1px solid #DDD; white-space: pre-wrap; font-size: 12px; }
+
+    button {
+      min-height: 44px;
+      margin: 0 8px 8px 0;
+      padding: 8px 16px;
+      background: #4C3F6D;
+      border: 1px solid #4C3F6D;
+      border-radius: 6px;
+      color: #FFF;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button[hidden] { display: none; }
+    button:focus-visible, summary:focus-visible { outline: 3px solid #1D4ED8; outline-offset: 2px; }
+  </style>
+</head>
+
+<body>
+  <main>
+    <div class="spinner" aria-hidden="true"></div>
+    <h1>Leo is still setting up your app</h1>
+    <p id="status" role="status">This page opens on its own when your app is ready.</p>
+
+    <details id="details">
+      <summary>Details</summary>
+      <p>Leo changed the database and has not finished the last step yet. If Leo has stopped working, ask him in the chat to finish the setup.</p>
+      <button type="button" id="ask-leo" onclick="askLeo()" hidden>Ask Leo to finish</button>
+      <pre><%= @payload[:exception_message] %></pre>
+    </details>
+  </main>
+
+  <script>
+    const POLL_MS = 4000;
+    const SLOW_AFTER_MS = 2 * 60 * 1000;
+    const STOP_AFTER_MS = 20 * 60 * 1000;
+    const command = <%= raw ERB::Util.json_escape(JSON.generate(@payload[:command])) %>;
+    const startedAt = Date.now();
+    const statusLine = document.getElementById('status');
+    const inPreview = window.parent !== window;
+    let slow = false;
+
+    document.getElementById('ask-leo').hidden = !inPreview;
+
+    function openApp() {
+      window.location.replace(window.location.pathname + window.location.search);
+    }
+
+    async function appIsReady() {
+      const response = await fetch(window.location.pathname + window.location.search, {
+        headers: { 'X-Leonardo-Setup-Check': '1' },
+        cache: 'no-store'
+      });
+      return !response.headers.has('X-Leonardo-Setup');
+    }
+
+    async function check() {
+      const waited = Date.now() - startedAt;
+      if (waited > STOP_AFTER_MS) {
+        statusLine.textContent = 'Setup has not finished. Reload this page to check again.';
+        return;
+      }
+      if (waited > SLOW_AFTER_MS && !slow) {
+        slow = true;
+        statusLine.textContent = 'This is taking longer than usual. This page still opens on its own when your app is ready.';
+        document.getElementById('details').open = true;
+      }
+      try {
+        if (!document.hidden && await appIsReady()) return openApp();
+      } catch (error) {
+        // The app is restarting. Check again.
+      }
+      setTimeout(check, POLL_MS);
+    }
+
+    function askLeo() {
+      window.parent.postMessage({ source: 'launchpad', type: 'prefill-chat', auto_send: true, command: command }, '*');
+      statusLine.textContent = 'Sent to Leo.';
+    }
+
+    setTimeout(check, POLL_MS);
+  </script>
+</body>
+</html>

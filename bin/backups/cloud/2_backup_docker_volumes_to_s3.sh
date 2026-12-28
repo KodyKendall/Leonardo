@@ -104,7 +104,8 @@ for volume in $VOLUMES; do
     # Stream volume directly to S3 (no temp file) - save in timestamped folder
     # EXTRA_EXCLUDES is unquoted on purpose: one flag per word. The lib only emits names
     # it has checked contain no spaces or glob characters.
-    docker run --rm \
+    # --log-driver none: otherwise Docker also saves this whole stream to a log on the host disk.
+    docker run --rm --log-driver none \
         -v ${SOURCE_VOLUME}:/volume:ro \
         alpine \
         tar czf - $EXTRA_EXCLUDES -C /volume . \
