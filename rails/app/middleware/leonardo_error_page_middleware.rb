@@ -6,6 +6,8 @@ class LeonardoErrorPageMiddleware
   end
 
   def call(env)
+    return setup_check if env.key?("HTTP_X_LEONARDO_SETUP_CHECK")
+
     @app.call(env)
   rescue Exception => exception # rubocop:disable Lint/RescueException
     # Tell the mothership before we swallow this. For any path we handle we
@@ -17,8 +19,7 @@ class LeonardoErrorPageMiddleware
     # Guarded so this overlay still boots against gem versions that predate the
     # reporter. Reporting is deduped on the exception object, so paths that
     # re-raise below (SKIP_PATH_PREFIXES) are not reported twice.
-    # The setup page checks every few seconds; the first visit already reported it.
-    if defined?(LlamaBotRails::MothershipReporter) && !setup_check?(exception, env)
+    if defined?(LlamaBotRails::MothershipReporter)
       LlamaBotRails::MothershipReporter.report_exception(
         exception, env: env, recovered: false, context: "leonardo_error_page"
       )
@@ -42,8 +43,13 @@ class LeonardoErrorPageMiddleware
     Rails.env.development? || ENV["LEONARDO_ERROR_PAGE"] == "true"
   end
 
-  def setup_check?(exception, env)
-    exception.is_a?(ActiveRecord::PendingMigrationError) && env.key?("HTTP_X_LEONARDO_SETUP_CHECK")
+  # The setup page asks this every few seconds. It is answered here, before the app: inside
+  # the app Rails would raise the same error and report it to the mothership every time.
+  def setup_check
+    ActiveRecord::Migration.check_all_pending!
+    [204, { "Cache-Control" => "no-store" }, []]
+  rescue ActiveRecord::PendingMigrationError
+    [204, { "Cache-Control" => "no-store", "X-Leonardo-Setup" => "pending" }, []]
   end
 
   # Leo has written a migration and not run it yet. Usually he is still building, so this

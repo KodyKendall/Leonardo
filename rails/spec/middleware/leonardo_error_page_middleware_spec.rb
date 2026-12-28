@@ -39,16 +39,40 @@ RSpec.describe LeonardoErrorPageMiddleware do
     expect(html.scan('</script>').size).to eq(1)
   end
 
-  it "reports the visit once, not on every check the page makes" do
+  it 'reports the visit' do
     get(pending)
-    expect(reporter).to have_received(:report_exception).once
 
-    get(pending, 'HTTP_X_LEONARDO_SETUP_CHECK' => '1')
     expect(reporter).to have_received(:report_exception).once
   end
 
+  # Rails' own error reporter runs inside the app, so a check that reached it would be
+  # reported every few seconds for as long as the page is open.
+  describe "the page's own checks" do
+    def check
+      app = ->(_env) { raise 'a setup check must not reach the app' }
+      described_class.new(app).call(Rack::MockRequest.env_for('/inventory', 'HTTP_X_LEONARDO_SETUP_CHECK' => '1'))
+    end
+
+    it 'say "pending" while a migration is waiting, and report nothing' do
+      allow(ActiveRecord::Migration).to receive(:check_all_pending!).and_raise(pending)
+      status, headers, = check
+
+      expect(status).to eq(204)
+      expect(headers['X-Leonardo-Setup']).to eq('pending')
+      expect(reporter).not_to have_received(:report_exception)
+    end
+
+    it 'say ready when nothing is waiting' do
+      allow(ActiveRecord::Migration).to receive(:check_all_pending!)
+      status, headers, = check
+
+      expect(status).to eq(204)
+      expect(headers).not_to have_key('X-Leonardo-Setup')
+    end
+  end
+
   it 'keeps the error page for a real crash, and always reports it' do
-    status, headers, html = get(RuntimeError.new('boom'), 'HTTP_X_LEONARDO_SETUP_CHECK' => '1')
+    status, headers, html = get(RuntimeError.new('boom'))
 
     expect(status).to eq(500)
     expect(headers).not_to have_key('X-Leonardo-Setup')
