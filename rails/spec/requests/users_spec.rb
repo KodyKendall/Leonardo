@@ -18,6 +18,20 @@ RSpec.describe "/users", type: :request do
     { name: "" }
   }
 
+  describe "signed out" do
+    it "sends GET /users/password back to the forgot-password form" do
+      get "/users/password"
+      expect(response).to redirect_to("/users/password/new")
+    end
+
+    it "redirects show/edit to sign in instead of erroring" do
+      get user_url(user)
+      expect(response).to redirect_to(new_user_session_path)
+      get edit_user_url(user)
+      expect(response).to redirect_to(new_user_session_path)
+    end
+  end
+
   describe "GET /index" do
     it "renders a successful response when signed in" do
       sign_in user

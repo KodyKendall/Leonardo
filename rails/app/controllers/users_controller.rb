@@ -1,4 +1,8 @@
 class UsersController < ApplicationController
+  # set_user is just current_user, and auth is off by default in new projects, so a
+  # signed-out GET /users/<anything> (e.g. a reload of /users/password after a failed
+  # "forgot password" submit) rendered show with a nil @user and 500ed.
+  before_action :authenticate_user!, only: %i[ show edit update destroy ]
   before_action :set_user, only: %i[ show edit update destroy ]
 
   # GET /users or /users.json

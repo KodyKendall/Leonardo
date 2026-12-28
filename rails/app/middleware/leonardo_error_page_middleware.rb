@@ -6,6 +6,8 @@ class LeonardoErrorPageMiddleware
   end
 
   def call(env)
+    return setup_check if env.key?("HTTP_X_LEONARDO_SETUP_CHECK")
+
     @app.call(env)
   rescue Exception => exception # rubocop:disable Lint/RescueException
     # Tell the mothership before we swallow this. For any path we handle we
@@ -26,6 +28,8 @@ class LeonardoErrorPageMiddleware
     request = Rack::Request.new(env)
     raise exception unless handle?(request)
 
+    return render_setup_page(exception, request) if exception.is_a?(ActiveRecord::PendingMigrationError)
+
     render_error_page(exception, request)
   rescue Exception => render_failure # rubocop:disable Lint/RescueException
     [500, { "Content-Type" => "text/html" }, [fallback_html(exception, render_failure)]]
@@ -37,6 +41,26 @@ class LeonardoErrorPageMiddleware
     return false if SKIP_PATH_PREFIXES.any? { |prefix| request.path.start_with?(prefix) }
 
     Rails.env.development? || ENV["LEONARDO_ERROR_PAGE"] == "true"
+  end
+
+  # The setup page asks this every few seconds. It is answered here, before the app: inside
+  # the app Rails would raise the same error and report it to the mothership every time.
+  def setup_check
+    ActiveRecord::Migration.check_all_pending!
+    [204, { "Cache-Control" => "no-store" }, []]
+  rescue ActiveRecord::PendingMigrationError
+    [204, { "Cache-Control" => "no-store", "X-Leonardo-Setup" => "pending" }, []]
+  end
+
+  # Leo has written a migration and not run it yet. Usually he is still building, so this
+  # is a waiting page that opens the app by itself, not an error page.
+  def render_setup_page(exception, request)
+    payload = { exception_message: exception.message.to_s, command: migration_command(exception, request) }
+    html = ApplicationController.render(
+      template: "errors/leonardo_setup", layout: false, assigns: { payload: payload }
+    )
+
+    [500, { "Content-Type" => "text/html; charset=utf-8", "Cache-Control" => "no-store", "X-Leonardo-Setup" => "pending" }, [html]]
   end
 
   def render_error_page(exception, request)
@@ -52,19 +76,16 @@ class LeonardoErrorPageMiddleware
   end
 
   def build_payload(exception, request)
-    pending_migration = exception.is_a?(ActiveRecord::PendingMigrationError)
     backtrace = clean_backtrace(exception)
 
     {
-      kind: pending_migration ? "pending_migration" : "exception",
-      heading: pending_migration ? "Pending migration detected." : "Something broke in this Rails app.",
-      button_label: pending_migration ? "Ask Leo to run the migration" : "Ask Leo to fix this",
+      button_label: "Ask Leo to fix this",
       exception_class: exception.class.name,
       exception_message: exception.message.to_s,
       method: request.request_method,
       path: request.fullpath,
       backtrace: backtrace,
-      command: pending_migration ? migration_command(exception, request) : exception_command(exception, request, backtrace)
+      command: exception_command(exception, request, backtrace)
     }
   end
 

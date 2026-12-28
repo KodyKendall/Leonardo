@@ -42,6 +42,9 @@ prompts/
 # that received a policy (AgentTask #255). LlamaBot now writes it 1000:1000 0644;
 # it is still per-instance state and must never be tracked.
 .leonardo/model_policy.json
+# LP-66: the ZDR lock LlamaBot writes beside the policy. An auto-save that
+# committed it blocked every production deploy on U of U (2026-12-14).
+.leonardo/zdr_lock.json
 docker-compose.yml.pre-sync-*
 rails/public/uploads/*
 !rails/public/uploads/.keep
